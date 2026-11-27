@@ -21,16 +21,21 @@ export interface State{
   turn:Seat; endsAt:number; log:Entry[];
   sd:{by:Seat;guess:Code;counter?:Code;done:boolean}|null;
   winner:Seat|'draw'|null;
-  avatars:Record<Seat,number>; score:Record<Seat,number>; rematch:Partial<Record<Seat,boolean>>; left?:Seat;
+  avatars:Record<Seat,number>; score:Record<Seat,number>; rematch:Partial<Record<Seat,boolean>>; left?:Seat; react?:{by:Seat;e:string;t:number}; online?:Partial<Record<Seat,boolean>>; fm?:Seat; gone?:boolean;
 }
 export const SERIES_TO=5; // first to 5 wins the series
-export const seriesWinner=(s:State):Seat|null=>s.score.p1>=SERIES_TO?'p1':s.score.p2>=SERIES_TO?'p2':null;
+export const seriesWinner=(s:State):Seat|null=>s.score.p1>=SERIES_TO&&s.score.p1>s.score.p2?'p1':s.score.p2>=SERIES_TO&&s.score.p2>s.score.p1?'p2':null;
+export const REACTIONS=['👏','😂','🤯','😎','😬'];
+const one=[[0],[1],[2],[3]],two=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+export const QUERIES:{m:number[];t:number[]}[]=[...one.flatMap(m=>one.map(t=>({m,t}))),...two.flatMap(m=>two.map(t=>({m,t})))];
+/** true if at least one question can still tell the remaining codes apart */
+export const canSplit=(c:Code[],mine:Code)=>QUERIES.some(q=>new Set(c.map(o=>compare(sum(mine,q.m),sum(o,q.t)))).size>1);
 export type Action=
  |{type:'lock';seat:Seat;code:Code}|{type:'cmp';seat:Seat;mine:number[];theirs:number[]}
- |{type:'guess';seat:Seat;guess:Code}|{type:'counter';seat:Seat;guess?:Code}|{type:'tick'}|{type:'rematch';seat:Seat}|{type:'leave';seat:Seat};
+ |{type:'guess';seat:Seat;guess:Code}|{type:'counter';seat:Seat;guess?:Code}|{type:'tick'}|{type:'rematch';seat:Seat}|{type:'leave';seat:Seat}|{type:'react';seat:Seat;e:string}|{type:'forfeit';seat:Seat};
 
 const idxOk=(a:number[])=>a.length>=1&&a.length<=2&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&i>=0&&i<4);
-const begin=(s:State,now:number):State=>({...s,phase:'PLAY',turn:Math.random()<0.5?'p1':'p2',endsAt:now+TURN_MS}); // coin flip
+const begin=(s:State,now:number):State=>{const t:Seat=s.fm?opp(s.fm):Math.random()<0.5?'p1':'p2';return{...s,phase:'PLAY',turn:t,fm:t,endsAt:now+TURN_MS};}; // coin flip first game, then alternate
 
 /** Showdown state machine: resolves the active guess (and optional counter-guess) simultaneously. */
 export function resolve(s:State,now:number):State{
@@ -41,7 +46,7 @@ export function resolve(s:State,now:number):State{
   else if(aOk&&bOk)winner='draw'; else if(aOk)winner=a; else if(bOk)winner=b;
   else{ wrong(a,g.guess);wrong(b,cg!); const da=lives[a]<=0, db=lives[b]<=0;
     winner=da&&db?'draw':da?b:db?a:null; }
-  if(winner){const score={...s.score};if(winner!=='draw')score[winner]++;return{...s,phase:'OVER',lives,log,winner,score,sd:{...g,done:true}};}
+  if(winner){const score={...s.score};if(winner==='draw'){score.p1+=0.5;score.p2+=0.5;}else score[winner]++;return{...s,phase:'OVER',lives,log,winner,score,sd:{...g,done:true}};}
   return{...s,phase:'PLAY',lives,log,sd:null,turn:b,endsAt:now+TURN_MS};
 }
 
@@ -60,7 +65,10 @@ export function act(s:State,a:Action,now:number):State{
     case'rematch':{ if(s.phase!=='OVER'||s.left)return s; const r={...s.rematch,[a.seat]:true};
       if(r.p1&&r.p2)return{...s,phase:'SETUP',secrets:{},lives:{p1:2,p2:2},log:[],sd:null,winner:null,rematch:{},score:seriesWinner(s)?{p1:0,p2:0}:s.score,endsAt:now+SETUP_MS};
       return{...s,rematch:r}; }
-    case'leave':{ if(s.phase!=='OVER')return s; return{...s,left:a.seat}; }
+    case'leave':{ if(s.phase!=='OVER')return s; return s.left&&s.left!==a.seat?{...s,left:a.seat,gone:true}:{...s,left:a.seat}; }
+    case'react':{ if(!REACTIONS.includes(a.e)||s.phase==='WAITING'||s.phase==='SETUP'||(s.react&&now-s.react.t<800))return s; return{...s,react:{by:a.seat,e:a.e,t:now}}; }
+    case'forfeit':{ if((s.phase!=='PLAY'&&s.phase!=='SHOWDOWN')||!s.online?.[a.seat]||s.online?.[opp(a.seat)])return s;
+      const score={...s.score};score[a.seat]++;return{...s,phase:'OVER',winner:a.seat,score,sd:s.sd?{...s.sd,done:true}:null}; }
     case'tick':{ if(now<s.endsAt)return s;
       if(s.phase==='SETUP'){const sec={...s.secrets};(['p1','p2'] as Seat[]).forEach(k=>{if(!sec[k])sec[k]=randomCode();});return begin({...s,secrets:sec},now);}
       if(s.phase==='PLAY')return{...s,turn:opp(s.turn),endsAt:now+TURN_MS};

@@ -1,6 +1,6 @@
 import {initializeApp} from 'firebase/app';
-import {getDatabase,ref,runTransaction,get} from 'firebase/database';
-import {act,Action,State,SETUP_MS} from './gameLogic';
+import {getDatabase,ref,runTransaction,get,onValue,onDisconnect,set,remove} from 'firebase/database';
+import {act,Action,State,Seat,SETUP_MS} from './gameLogic';
 const e=import.meta.env;
 // ===== PASTE YOUR FIREBASE VALUES BETWEEN THE QUOTES BELOW (keep the quotes) =====
 const MY_CONFIG={
@@ -16,7 +16,7 @@ export const uid=(()=>{let u=localStorage.getItem('bg_uid');if(!u){u=crypto.rand
 const clean=(x:any)=>JSON.parse(JSON.stringify(x)); // Firebase rejects undefined
 export const norm=(r:any):State=>({...r,players:r.players||{},secrets:r.secrets||{},log:r.log||[],sd:r.sd||null,winner:r.winner||null,avatars:{p1:0,p2:1,...(r.avatars||{})},score:{p1:0,p2:0,...(r.score||{})},rematch:r.rematch||{}});
 export const roomRef=(c:string)=>ref(db,'rooms/'+c);
-export const send=(code:string,a:Action)=>runTransaction(roomRef(code),cur=>cur?clean(act(norm(cur),a,Date.now())):cur);
+export const send=(code:string,a:Action)=>runTransaction(roomRef(code),cur=>{if(!cur)return cur;const n=act(norm(cur),a,Date.now());return n.gone?null:clean(n);}); // both left = room deleted
 
 const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export async function createRoom(name:string,aid:boolean,avatar=0){
@@ -39,3 +39,10 @@ export async function joinRoom(code:string,name:string,avatar=1){
   if(err)throw new Error(err);
 }
 export async function setAid(code:string,aid:boolean){await runTransaction(roomRef(code),cur=>cur&&cur.phase==='WAITING'?{...cur,aid}:cur);}
+
+/** Marks this player online; Firebase removes the mark automatically if the phone disconnects. */
+export function trackPresence(code:string,seat:Seat){
+  const me=ref(db,`rooms/${code}/online/${seat}`);
+  const off=onValue(ref(db,'.info/connected'),snap=>{if(snap.val()===true){onDisconnect(me).remove();set(me,true);}});
+  return()=>{off();remove(me);};
+}
