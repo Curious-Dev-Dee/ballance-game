@@ -1,0 +1,37 @@
+import {initializeApp} from 'firebase/app';
+import {getDatabase,ref,runTransaction,get} from 'firebase/database';
+import {act,Action,State,SETUP_MS} from './gameLogic';
+export const db = getDatabase(initializeApp({
+  apiKey: "AIzaSyBNeCGMWkDVN37QeY8JeutNxChXtiRBYdc",
+  authDomain: "ballancegame.firebaseapp.com",
+  databaseURL: "https://ballancegame-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ballancegame",
+  appId: "1:85572393692:web:aa5c75ae4fc9ab1e8cb219"
+}));
+export const uid=(()=>{let u=localStorage.getItem('bg_uid');if(!u){u=crypto.randomUUID();localStorage.setItem('bg_uid',u);}return u;})();
+const clean=(x:any)=>JSON.parse(JSON.stringify(x)); // Firebase rejects undefined
+export const norm=(r:any):State=>({...r,players:r.players||{},secrets:r.secrets||{},log:r.log||[],sd:r.sd||null,winner:r.winner||null});
+export const roomRef=(c:string)=>ref(db,'rooms/'+c);
+export const send=(code:string,a:Action)=>runTransaction(roomRef(code),cur=>cur?clean(act(norm(cur),a,Date.now())):cur);
+
+const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export async function createRoom(name:string,aid:boolean){
+  for(let i=0;i<8;i++){
+    const code=Array.from({length:4},()=>CH[Math.floor(Math.random()*CH.length)]).join('');
+    const init:State={phase:'WAITING',players:{p1:uid},names:{p1:name||'Player 1',p2:'Player 2'},aid,secrets:{},lives:{p1:2,p2:2},turn:'p1',endsAt:0,log:[],sd:null,winner:null};
+    const r=await runTransaction(roomRef(code),cur=>cur===null?clean(init):undefined);
+    if(r.committed)return code;
+  } throw new Error('Could not create a room. Try again.');
+}
+export async function joinRoom(code:string,name:string){
+  if(!(await get(roomRef(code))).exists())throw new Error('Room not found. Check the code.');
+  let err='';
+  await runTransaction(roomRef(code),cur=>{
+    if(!cur)return cur; const s=norm(cur);
+    if(s.players.p1===uid||s.players.p2===uid)return cur;
+    if(s.players.p2||s.phase!=='WAITING'){err='This room is already full.';return;}
+    return clean({...s,players:{...s.players,p2:uid},names:{...s.names,p2:name||'Player 2'},phase:'SETUP',endsAt:Date.now()+SETUP_MS});
+  });
+  if(err)throw new Error(err);
+}
+export async function setAid(code:string,aid:boolean){await runTransaction(roomRef(code),cur=>cur&&cur.phase==='WAITING'?{...cur,aid}:cur);}

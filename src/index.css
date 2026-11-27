@@ -1,0 +1,3 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+html,body,#root{height:100%;margin:0;background:#0F172A;color:#fff;font-family:Inter,system-ui,sans-serif;overscroll-behavior:none}
+button{touch-action:manipulation}
