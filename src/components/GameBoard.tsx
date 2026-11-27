@@ -1,19 +1,19 @@
 import {useEffect,useRef,useState} from 'react';import {Eye,EyeOff,HelpCircle,X,MessageSquareDashed} from 'lucide-react';
-import {State,Seat,Action,opp} from '../gameLogic';import {Hearts,mmss,L,Sheet,CodeTiles,btnPrimary,btnSecondary} from './ui';
+import {State,Seat,Action,opp,SERIES_TO,seriesWinner} from '../gameLogic';import {Hearts,mmss,L,Sheet,CodeTiles,Avatar,btnPrimary,btnSecondary} from './ui';
 import ActionSheet from './ActionSheet';import ShowdownModal from './ShowdownModal';import DeductionEngine from './DeductionEngine';
 export default function GameBoard({s,me,now,send,onLeave}:{s:State;me:Seat;now:number;send:(a:Action)=>void;onLeave:()=>void}){
   const o=opp(me),mine=s.secrets[me]!;const [hide,setHide]=useState(false),[sheet,setSheet]=useState<null|'1'|'2'|'guess'>(null),[help,setHelp]=useState(false);
   const myTurn=s.phase==='PLAY'&&s.turn===me;const box=useRef<HTMLDivElement>(null);
   useEffect(()=>{box.current?.scrollTo({top:1e6});},[s.log.length]);
-  const who=(x:Seat)=>x===me?'You':s.names[x];const cards=(a:number[])=>a.map(i=>L[i]).join(' + ');const over=s.phase==='OVER';
+  const who=(x:Seat)=>x===me?'You':s.names[x];const cards=(a:number[])=>a.map(i=>L[i]).join(' + ');const over=s.phase==='OVER';const sw=seriesWinner(s);const home=()=>{send({type:'leave',seat:me});onLeave();};
+  const res=s.winner==='draw'?'Draw':s.winner===me?'You win':'You lose';
   const chip=s.phase==='SHOWDOWN'?['Showdown','bg-amber-400/15 text-amber-300']:myTurn?['Your turn','bg-emerald-500/15 text-emerald-300']:['Their turn','bg-slate-700 text-slate-300'];
   const dock='flex-1 h-16 rounded-2xl font-bold flex flex-col items-center justify-center active:scale-[.97] transition';
   return <div className="h-[100dvh] flex flex-col max-w-md mx-auto">
-    <div className="h-16 px-4 flex items-center justify-between">
-      <div className="min-w-0 w-24"><p className="text-xs text-slate-400 truncate">{s.names[o]}</p><Hearts n={s.lives[o]}/></div>
-      <div className={`px-3 py-1.5 rounded-full text-sm font-bold ${chip[1]}`}>{chip[0]} · {mmss(s.endsAt-now)}</div>
-      <div className="w-24 flex items-center justify-end gap-3"><div><p className="text-xs text-slate-400 text-right">You</p><Hearts n={s.lives[me]}/></div>
-        <button onClick={()=>setHelp(true)} aria-label="Rules" className="text-slate-500"><HelpCircle size={20}/></button></div></div>
+    <div className="h-16 px-4 flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 w-24"><Avatar i={s.avatars[o]}/><div className="min-w-0"><p className="text-xs text-slate-400 truncate">{s.names[o]}</p><Hearts n={s.lives[o]}/></div></div>
+      <div className="text-center"><div className={`px-2.5 py-1 rounded-full text-xs font-bold ${chip[1]}`}>{chip[0]} · {mmss(s.endsAt-now)}</div><p className="text-[11px] text-slate-500 mt-1">{s.score[o]} – {s.score[me]} · first to {SERIES_TO}</p></div>
+      <div className="flex items-center justify-end gap-2 w-24"><div><p className="text-xs text-slate-400 flex items-center justify-end gap-1">You<button onClick={()=>setHelp(true)} aria-label="Rules" className="text-slate-500"><HelpCircle size={13}/></button></p><div className="flex justify-end"><Hearts n={s.lives[me]}/></div></div><Avatar i={s.avatars[me]}/></div></div>
     <div className="px-4"><div className="flex items-center gap-2 rounded-2xl bg-slate-800/70 border border-white/5 p-2">
       <span className="text-xs text-slate-400 pl-2 w-12 leading-tight">Your code</span>
       {mine.map((n,i)=><div key={i} className="flex-1 h-12 rounded-xl bg-slate-900 flex items-center justify-center gap-1.5"><span className="text-[10px] text-slate-500">{L[i]}</span><span className={`font-extrabold text-xl transition ${hide?'blur-md':''}`}>{n}</span></div>)}
@@ -40,9 +40,17 @@ export default function GameBoard({s,me,now,send,onLeave}:{s:State;me:Seat;now:n
       <div className="space-y-3 text-sm text-slate-300 mb-6"><p>Each code is 4 different digits that add up to 20, on cards A to D.</p><p>On your turn, compare the total of 1 or 2 of your cards with theirs, or guess their code.</p>
         <p>A guess is secret. Your opponent can guess back at the same time or pass. If both are right, it's a draw. Two wrong guesses and you lose.</p><p>Turns last 2 minutes. Showdown replies last 45 seconds.</p></div>
       <button onClick={()=>setHelp(false)} className={btnSecondary}>Got it</button></Sheet>}
-    {over&&<div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-6 fade"><div className="text-center space-y-6 w-full max-w-sm">
-      <h2 className={`text-4xl font-extrabold ${s.winner==='draw'?'text-amber-400':s.winner===me?'text-emerald-400':'text-rose-400'}`}>{s.winner==='draw'?'Draw':s.winner===me?'You win':'You lose'}</h2>
+    {over&&<div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-6 fade overflow-auto"><div className="text-center space-y-6 w-full max-w-sm">
+      {sw?<><div className="flex justify-center gap-8">{([sw,opp(sw)] as Seat[]).map(k=><div key={k}><Avatar i={s.avatars[k]} size="lg"/><p className={`mt-2 text-lg font-extrabold ${k===sw?'text-emerald-400':'text-rose-400'}`}>{k===sw?'Genius':'Donkey'}</p><p className="text-xs text-slate-500">{k===me?'You':s.names[k]}</p></div>)}</div>
+        <h2 className="text-2xl font-extrabold">{sw===me?'You won the series':'You lost the series'}</h2></>
+      :<h2 className={`text-4xl font-extrabold ${s.winner==='draw'?'text-amber-400':s.winner===me?'text-emerald-400':'text-rose-400'}`}>{res}</h2>}
+      <p className="text-slate-300 font-semibold">You {s.score[me]} – {s.score[o]} {s.names[o]}</p>
       {(['p1','p2'] as Seat[]).map(k=><div key={k} className="space-y-2"><p className="text-sm text-slate-400">{k===me?'Your code':`${s.names[k]}'s code`}</p><CodeTiles code={s.secrets[k]}/></div>)}
-      <button onClick={onLeave} className={btnPrimary}>Back to home</button></div></div>}
+      {s.left?<div className="space-y-3"><p className="text-sm text-amber-300">{s.names[o]} left the room.</p><button onClick={home} className={btnPrimary}>Go home</button></div>
+      :<div className="space-y-2">{s.rematch?.[o]&&!s.rematch?.[me]&&<p className="text-sm text-emerald-300">{s.names[o]} wants to play again.</p>}
+        <button disabled={!!s.rematch?.[me]} onClick={()=>send({type:'rematch',seat:me})} className={btnPrimary}>{s.rematch?.[me]?`Waiting for ${s.names[o]}…`:'Play again'}</button>
+        <button onClick={home} className={btnSecondary}>Go home</button>
+        {sw&&<p className="text-xs text-slate-500 pt-1">Play again starts a new series at 0 – 0.</p>}</div>}
+    </div></div>}
   </div>;
 }

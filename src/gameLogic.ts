@@ -21,10 +21,13 @@ export interface State{
   turn:Seat; endsAt:number; log:Entry[];
   sd:{by:Seat;guess:Code;counter?:Code;done:boolean}|null;
   winner:Seat|'draw'|null;
+  avatars:Record<Seat,number>; score:Record<Seat,number>; rematch:Partial<Record<Seat,boolean>>; left?:Seat;
 }
+export const SERIES_TO=5; // first to 5 wins the series
+export const seriesWinner=(s:State):Seat|null=>s.score.p1>=SERIES_TO?'p1':s.score.p2>=SERIES_TO?'p2':null;
 export type Action=
  |{type:'lock';seat:Seat;code:Code}|{type:'cmp';seat:Seat;mine:number[];theirs:number[]}
- |{type:'guess';seat:Seat;guess:Code}|{type:'counter';seat:Seat;guess?:Code}|{type:'tick'};
+ |{type:'guess';seat:Seat;guess:Code}|{type:'counter';seat:Seat;guess?:Code}|{type:'tick'}|{type:'rematch';seat:Seat}|{type:'leave';seat:Seat};
 
 const idxOk=(a:number[])=>a.length>=1&&a.length<=2&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&i>=0&&i<4);
 const begin=(s:State,now:number):State=>({...s,phase:'PLAY',turn:Math.random()<0.5?'p1':'p2',endsAt:now+TURN_MS}); // coin flip
@@ -38,7 +41,7 @@ export function resolve(s:State,now:number):State{
   else if(aOk&&bOk)winner='draw'; else if(aOk)winner=a; else if(bOk)winner=b;
   else{ wrong(a,g.guess);wrong(b,cg!); const da=lives[a]<=0, db=lives[b]<=0;
     winner=da&&db?'draw':da?b:db?a:null; }
-  if(winner)return{...s,phase:'OVER',lives,log,winner,sd:{...g,done:true}};
+  if(winner){const score={...s.score};if(winner!=='draw')score[winner]++;return{...s,phase:'OVER',lives,log,winner,score,sd:{...g,done:true}};}
   return{...s,phase:'PLAY',lives,log,sd:null,turn:b,endsAt:now+TURN_MS};
 }
 
@@ -54,6 +57,10 @@ export function act(s:State,a:Action,now:number):State{
     case'counter':{ const g=s.sd; if(s.phase!=='SHOWDOWN'||!g||g.done||a.seat!==opp(g.by))return s;
       if(a.guess&&(!valid(a.guess)||s.lives[a.seat]<1))return s;
       return resolve({...s,sd:{...g,done:true,...(a.guess?{counter:a.guess}:{})}},now); }
+    case'rematch':{ if(s.phase!=='OVER'||s.left)return s; const r={...s.rematch,[a.seat]:true};
+      if(r.p1&&r.p2)return{...s,phase:'SETUP',secrets:{},lives:{p1:2,p2:2},log:[],sd:null,winner:null,rematch:{},score:seriesWinner(s)?{p1:0,p2:0}:s.score,endsAt:now+SETUP_MS};
+      return{...s,rematch:r}; }
+    case'leave':{ if(s.phase!=='OVER')return s; return{...s,left:a.seat}; }
     case'tick':{ if(now<s.endsAt)return s;
       if(s.phase==='SETUP'){const sec={...s.secrets};(['p1','p2'] as Seat[]).forEach(k=>{if(!sec[k])sec[k]=randomCode();});return begin({...s,secrets:sec},now);}
       if(s.phase==='PLAY')return{...s,turn:opp(s.turn),endsAt:now+TURN_MS};
