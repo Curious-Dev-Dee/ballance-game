@@ -2,7 +2,16 @@ import {initializeApp} from 'firebase/app';
 import {getDatabase,ref,runTransaction,get} from 'firebase/database';
 import {act,Action,State,SETUP_MS} from './gameLogic';
 const e=import.meta.env;
-export const db=getDatabase(initializeApp({apiKey:e.VITE_FIREBASE_API_KEY,authDomain:e.VITE_FIREBASE_AUTH_DOMAIN,databaseURL:e.VITE_FIREBASE_DATABASE_URL,projectId:e.VITE_FIREBASE_PROJECT_ID,appId:e.VITE_FIREBASE_APP_ID}));
+// ===== PASTE YOUR FIREBASE VALUES BETWEEN THE QUOTES BELOW (keep the quotes) =====
+const MY_CONFIG={
+  apiKey:'AIzaSyBNeCGMWkDVN37QeY8JeutNxChXtiRBYdc',
+  authDomain:'ballancegame.firebaseapp.com',
+  databaseURL:'https://ballancegame-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId:'ballancegame',
+  appId:'1:85572393692:web:aa5c75ae4fc9ab1e8cb219',
+};
+// ================================================================================
+export const db=getDatabase(initializeApp({apiKey:e.VITE_FIREBASE_API_KEY||MY_CONFIG.apiKey,authDomain:e.VITE_FIREBASE_AUTH_DOMAIN||MY_CONFIG.authDomain,databaseURL:e.VITE_FIREBASE_DATABASE_URL||MY_CONFIG.databaseURL,projectId:e.VITE_FIREBASE_PROJECT_ID||MY_CONFIG.projectId,appId:e.VITE_FIREBASE_APP_ID||MY_CONFIG.appId}));
 export const uid=(()=>{let u=localStorage.getItem('bg_uid');if(!u){u=crypto.randomUUID();localStorage.setItem('bg_uid',u);}return u;})();
 const clean=(x:any)=>JSON.parse(JSON.stringify(x)); // Firebase rejects undefined
 export const norm=(r:any):State=>({...r,players:r.players||{},secrets:r.secrets||{},log:r.log||[],sd:r.sd||null,winner:r.winner||null,avatars:{p1:0,p2:1,...(r.avatars||{})},score:{p1:0,p2:0,...(r.score||{})},rematch:r.rematch||{}});
