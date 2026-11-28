@@ -8,5 +8,5 @@ export function useAlerts(s:State,me:Seat){
   const key=s.phase==='PLAY'&&s.turn===me?'turn':s.phase==='SHOWDOWN'&&s.sd&&s.sd.by!==me?'showdown':'';
   const prev=useRef('');
   useEffect(()=>{if(key&&key!==prev.current){navigator.vibrate?.(key==='showdown'?[150,80,150]:120);beep(key==='showdown'?440:700);}prev.current=key;
-    document.title=(key==='turn'?'🟢 Your turn · ':key==='showdown'?'⚠️ Showdown · ':'')+'Balance Game';},[key]);
+    document.title=(key==='turn'?'🟢 Your turn · ':key==='showdown'?'⚠️ Showdown · ':'')+'Genius or Donkey';},[key]);
 }

@@ -15,5 +15,5 @@ export const Sheet=({onClose,children}:{onClose:()=>void;children:ReactNode})=>
     <div className="w-full max-w-md max-h-[92dvh] overflow-auto bg-slate-800 rounded-t-3xl p-5 pb-8 slide border-t border-white/10" onClick={e=>e.stopPropagation()}>
       <div className="w-10 h-1 rounded-full bg-slate-600 mx-auto mb-5"/>{children}</div></div>;
 export const AVATARS=['🦊','🐼','🦁','🐯','🐸','🦉','🐙','🐲','🤖'];
-export const Avatar=({i,size='md'}:{i:number;size?:'md'|'lg'})=><span className={`${size==='lg'?'w-20 h-20 text-4xl':'w-8 h-8 text-lg'} shrink-0 rounded-full bg-slate-700 border border-white/10 grid place-items-center leading-none`}>{AVATARS[i]??'🙂'}</span>;
+export const Avatar=({i,size='md'}:{i:number;size?:'md'|'lg'|'hd'})=><span className={`${size==='lg'?'w-20 h-20 text-4xl':size==='hd'?'w-11 h-11 text-2xl':'w-8 h-8 text-lg'} shrink-0 rounded-full bg-slate-700 border border-white/10 grid place-items-center leading-none`}>{AVATARS[i]??'🙂'}</span>;
 export const fmt=(n:number)=>n%1?n.toFixed(1):String(n);
